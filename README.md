@@ -2,15 +2,15 @@
 
 V1 brand site for General Inquiry. Static HTML, CSS and JS with no build step or dependencies.
 
-- `public/index.html`: all copy
-- `public/styles.css`: type, grid, colors (tokens at the top)
-- `public/main.js`: Seattle clock, the dithered Fig. 1, copy-email button, page-weight readout
+- `tools/build.py`: all page copy and the shared header/colophon. Edit here, then run `python3 tools/build.py` to regenerate `public/*.html`.
+- `public/styles.css`: type, grid, room colors (tokens at the top)
+- `public/main.js`: Seattle clock, cover grain figure, practice rings, card flip, unfolding notes, copy-email, page weight
 - `public/fonts/`: Inter Tight and IBM Plex Mono (SIL OFL), self-hosted
 
 ## Run locally
 
 ```sh
-python3 -m http.server 8437 --directory public
+python3 tools/serve.py   # clean URLs, like Vercel
 ```
 
 ## Deploy

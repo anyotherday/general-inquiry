@@ -1,92 +1,126 @@
 (() => {
   "use strict";
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  /* Seattle clock */
-  const clock = document.getElementById("clock");
-  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" });
-  const tick = () => { if (clock) clock.textContent = fmt.format(new Date()); };
-  tick();
-  setInterval(tick, 15000);
+  /* Shared: Seattle clock, year, page weight */
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hour12: false });
+  const tick = () => $$(".js-clock").forEach(el => { el.textContent = fmt.format(new Date()); });
+  tick(); setInterval(tick, 15000);
+  $$(".js-year").forEach(el => { el.textContent = new Date().getFullYear(); });
+  addEventListener("load", () => setTimeout(() => {
+    const all = [...performance.getEntriesByType("navigation"), ...performance.getEntriesByType("resource")];
+    const kb = Math.round(all.reduce((s, e) => s + (e.transferSize || e.encodedBodySize || 0), 0) / 1024);
+    if (kb > 0) $$(".js-weight").forEach(el => { el.textContent = kb + " KB"; });
+  }, 300));
 
-  document.getElementById("year").textContent = new Date().getFullYear();
+  const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+  const rgb = hex => { const n = parseInt(hex.replace("#", ""), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
-  /* Fig. 1: a sphere on a plane, shaded and ordered-dithered to 1 bit */
-  const canvas = document.getElementById("subject");
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height;
-  const img = ctx.createImageData(W, H);
-  const bayer = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21].map(v => (v + 0.5) / 64);
-  const paper = [239, 238, 233], ink = [18, 18, 17];
-  const cx = W * 0.5, cy = H * 0.47, r = W * 0.34, floorY = cy + r;
+  /* Cover: Fig. 0, two soft masses that nearly touch, in stochastic grain */
+  const field = $(".js-hourglass");
+  if (field) {
+    const ctx = field.getContext("2d");
+    const SCALE = 1.5; // CSS px per grain
+    let W = 0, H = 0, img, noise;
+    let tx = 0.6, ty = 0.5, px = tx, py = ty, raf = 0;
+    const ink = rgb(css("--ink") || "#141412"), paper = rgb(css("--field") || "#e8e6de");
 
-  function render(t) {
-    const a = t * 0.00012;
-    let lx = Math.cos(a) * 0.75, ly = -0.55 + Math.sin(a * 0.7) * 0.15, lz = 0.6;
-    const ln = Math.hypot(lx, ly, lz); lx /= ln; ly /= ln; lz /= ln;
-    // Shadow falls opposite the light, along the floor
-    const sx = cx - lx * r * 1.4, sy = floorY + 4;
-    const d = img.data;
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        let v;
-        const dx = (x - cx) / r, dy = (y - cy) / r, dd = dx * dx + dy * dy;
-        if (dd <= 1) {
-          const dz = Math.sqrt(1 - dd);
-          const lam = Math.max(0, dx * lx + dy * ly + dz * lz);
-          const rim = Math.pow(1 - dz, 3) * 0.25;
-          v = 0.06 + lam * 0.9 + rim * (dy > 0 ? 1 : 0);
-        } else if (y > floorY - r * 0.5) {
-          // Floor: falls off toward the back, plus a soft elliptical shadow
-          const depth = Math.min(1, (y - (floorY - r * 0.5)) / (H - floorY + r * 0.5));
-          v = 0.9 + depth * 0.09;
-          const ex = (x - sx) / (r * 1.25), ey = (y - sy) / (r * 0.28);
-          const sd = ex * ex + ey * ey;
-          if (sd < 1) v -= (1 - sd) * 0.72;
-        } else {
-          v = 0.94 + (y / floorY) * 0.05;
+    const draw = () => {
+      const d = img.data;
+      const cx = px * W, cy = py * H;
+      const unit = Math.min(W, H);
+      const lobe = unit * 0.36;
+      const waist = unit * 0.012;
+      for (let y = 0; y < H; y++) {
+        const dy = y - cy, ady = Math.abs(dy);
+        const width = waist + ady * 0.85;
+        const reach = Math.exp(-Math.pow(ady / lobe, 2.2));
+        const pinch = 1 - Math.exp(-Math.pow(ady / (unit * 0.018), 2));
+        for (let x = 0; x < W; x++) {
+          const dx = (x - cx) / width;
+          const v = Math.exp(-dx * dx * 1.6) * reach * pinch * 0.97 + 0.004;
+          const i = y * W + x, o = i * 4;
+          const c = v > noise[i] ? ink : paper;
+          d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
         }
-        const on = v < bayer[(y & 7) * 8 + (x & 7)];
-        const c = on ? ink : paper, i = (y * W + x) * 4;
-        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
       }
-    }
-    ctx.putImageData(img, 0, 0);
+      ctx.putImageData(img, 0, 0);
+    };
+
+    const resize = () => {
+      const r = field.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width / SCALE)); H = Math.max(1, Math.round(r.height / SCALE));
+      field.width = W; field.height = H;
+      img = ctx.createImageData(W, H);
+      noise = new Float32Array(W * H);
+      for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
+      if (innerWidth <= 720) { tx = px = 0.62; ty = py = 0.3; }
+      draw();
+    };
+
+    const loop = () => {
+      px += (tx - px) * 0.08; py += (ty - py) * 0.08;
+      draw();
+      raf = Math.abs(tx - px) + Math.abs(ty - py) > 0.0008 ? requestAnimationFrame(loop) : 0;
+    };
+    const aim = (x, y) => {
+      if (reduce.matches) return;
+      const r = field.getBoundingClientRect();
+      tx = 0.58 + ((x - r.left) / r.width - 0.5) * 0.5;
+      ty = 0.5 + ((y - r.top) / r.height - 0.5) * 0.35;
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    addEventListener("pointermove", e => aim(e.clientX, e.clientY), { passive: true });
+    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+    resize();
   }
 
-  let raf = 0, visible = true;
-  const loop = t => { render(t); raf = requestAnimationFrame(loop); };
-  const start = () => { cancelAnimationFrame(raf); if (reduce.matches || !visible) render(4000); else raf = requestAnimationFrame(loop); };
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; start(); }).observe(canvas);
+  /* Practice: Fig. 1 rings */
+  const rings = $(".js-rings");
+  if (rings) {
+    const say = [
+      "One decision, stated plainly, with a date attached.",
+      "Every real option, including doing nothing.",
+      "The beliefs each option depends on, written down.",
+      "Terms read, customers called, claims checked.",
+      "What to do, in writing, with the tradeoffs.",
+      "The facts that would make us change our minds.",
+    ];
+    const keys = $$("button", rings), circles = $$(".ring", rings), out = $(".rings__say", rings);
+    const set = i => {
+      keys.forEach(k => k.setAttribute("aria-pressed", String(+k.dataset.i === i)));
+      circles.forEach(c => c.classList.toggle("is-on", +c.dataset.i === i));
+      out.textContent = say[i];
+    };
+    keys.forEach(k => k.addEventListener("click", () => set(+k.dataset.i)));
+    set(0);
   }
-  reduce.addEventListener?.("change", start);
-  start();
 
-  /* Copy email address */
-  const mail = document.getElementById("mail");
-  const copy = document.getElementById("copy");
-  const status = document.getElementById("copy-status");
-  copy.addEventListener("click", async () => {
-    const addr = mail.textContent.trim();
-    try {
-      await navigator.clipboard.writeText(addr);
-      status.textContent = "Copied";
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(mail);
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      status.textContent = "Selected. Press Copy";
-    }
-    setTimeout(() => { status.textContent = ""; }, 2400);
+  /* Well, Then.: cards turn over */
+  $$(".js-bench button").forEach(b => b.addEventListener("click", () => {
+    b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+  }));
+
+  /* Field notes: unfold */
+  $$(".js-fold").forEach(p => {
+    const t = $(".paper__toggle", p);
+    const label = t.textContent;
+    t.addEventListener("click", () => {
+      const open = p.dataset.open !== "true";
+      p.dataset.open = String(open);
+      t.setAttribute("aria-expanded", String(open));
+      t.textContent = open ? "Fold it back" : label;
+    });
   });
 
-  /* Colophon: actual transferred page weight */
-  addEventListener("load", () => {
-    setTimeout(() => {
-      const entries = [...performance.getEntriesByType("navigation"), ...performance.getEntriesByType("resource")];
-      const bytes = entries.reduce((s, e) => s + (e.transferSize || e.encodedBodySize || 0), 0);
-      if (bytes > 0) document.getElementById("weight").textContent = Math.round(bytes / 1024);
-    }, 300);
+  /* Contact: copy */
+  const copy = $(".js-copy");
+  if (copy) copy.addEventListener("click", async () => {
+    const mail = $(".js-mail"), status = $(".js-copy-status");
+    try { await navigator.clipboard.writeText(mail.textContent.trim()); status.textContent = "Copied"; }
+    catch { const r = document.createRange(); r.selectNodeContents(mail); const s = getSelection(); s.removeAllRanges(); s.addRange(r); status.textContent = "Selected"; }
+    setTimeout(() => { status.textContent = ""; }, 2400);
   });
 })();
