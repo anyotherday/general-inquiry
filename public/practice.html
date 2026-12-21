@@ -43,16 +43,9 @@
           <div><dt>Fees</dt><dd>Discussed directly</dd></div>
         </dl>
       </div>
-      <figure class="rings js-rings">
-        <svg viewBox="0 0 600 600" aria-hidden="true">
-          <circle class="ring" data-i="5" cx="300" cy="300" r="290"/>
-          <circle class="ring" data-i="4" cx="300" cy="300" r="240"/>
-          <circle class="ring" data-i="3" cx="300" cy="300" r="190"/>
-          <circle class="ring" data-i="2" cx="300" cy="300" r="140"/>
-          <circle class="ring" data-i="1" cx="300" cy="300" r="90"/>
-          <circle class="ring ring--core" data-i="0" cx="300" cy="300" r="40"/>
-          <line class="axis" x1="300" y1="300" x2="590" y2="300"/>
-        </svg>
+      <figure class="fig rings js-rings">
+        <canvas class="js-grain" data-fig="rings" aria-hidden="true"></canvas>
+        <p class="mono fig__cap">Fig. 1 — The anatomy of a decision, from the inside out. Select a layer.</p>
         <ol class="rings__keys" role="list">
           <li><button type="button" data-i="0" aria-pressed="true"><span class="mono">1</span>The question</button></li>
           <li><button type="button" data-i="1" aria-pressed="false"><span class="mono">2</span>The alternatives</button></li>
@@ -68,7 +61,7 @@
   </article>
 </main>
 <footer class="colophon mono">
-  <p class="colophon__fig">Fig. 1 — The anatomy of a decision, from the inside out. Select a ring.</p>
+  <p>Colophon</p>
   <p>Set in Instrument Serif, Inter Tight and IBM Plex Mono. Every figure is drawn on your device; the site ships no photographs, cookies or trackers. This page weighs <span class="js-weight">very little</span>.</p>
   <p>© <span class="js-year">2026</span> General Inquiry · Seattle</p>
 </footer>

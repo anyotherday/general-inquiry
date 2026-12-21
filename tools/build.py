@@ -43,7 +43,7 @@ LAYOUT = """<!doctype html>
 {body}
 </main>
 <footer class="colophon mono">
-  <p class="colophon__fig">{fig}</p>
+  <p>Colophon</p>
   <p>Set in Instrument Serif, Inter Tight and IBM Plex Mono. Every figure is drawn on your device; the site ships no photographs, cookies or trackers. This page weighs <span class="js-weight">very little</span>.</p>
   <p>© <span class="js-year">2026</span> General Inquiry · Seattle</p>
 </footer>
@@ -67,9 +67,9 @@ PAGES["index"] = dict(
     desc="General Inquiry is an independent research and advisory practice in Seattle, for owners facing consequential decisions.",
     fig="Fig. 0 — Two certainties approaching each other. Move to adjust the light.",
     body="""  <section class="cover" aria-labelledby="cover-title">
-    <canvas class="cover__field js-hourglass" aria-hidden="true"></canvas>
+    <canvas class="cover__field js-grain" data-fig="hourglass" data-follow aria-hidden="true"></canvas>
     <div class="cover__top">
-      <p class="serif cover__line"><em>Independent research</em> for owners deciding whether to sign, hire or invest.</p>
+      <p class="serif cover__line">An independent research and advisory practice. <em>We help owners decide</em> before they sign, hire or invest.</p>
     </div>
     <h1 id="cover-title" class="cover__name">General<br>Inquiry</h1>
     <ol class="cover__index" aria-label="Rooms">
@@ -103,16 +103,9 @@ PAGES["practice"] = dict(
           <div><dt>Fees</dt><dd>Discussed directly</dd></div>
         </dl>
       </div>
-      <figure class="rings js-rings">
-        <svg viewBox="0 0 600 600" aria-hidden="true">
-          <circle class="ring" data-i="5" cx="300" cy="300" r="290"/>
-          <circle class="ring" data-i="4" cx="300" cy="300" r="240"/>
-          <circle class="ring" data-i="3" cx="300" cy="300" r="190"/>
-          <circle class="ring" data-i="2" cx="300" cy="300" r="140"/>
-          <circle class="ring" data-i="1" cx="300" cy="300" r="90"/>
-          <circle class="ring ring--core" data-i="0" cx="300" cy="300" r="40"/>
-          <line class="axis" x1="300" y1="300" x2="590" y2="300"/>
-        </svg>
+      <figure class="fig rings js-rings">
+        <canvas class="js-grain" data-fig="rings" aria-hidden="true"></canvas>
+        <p class="mono fig__cap">Fig. 1 — The anatomy of a decision, from the inside out. Select a layer.</p>
         <ol class="rings__keys" role="list">
           <li><button type="button" data-i="0" aria-pressed="true"><span class="mono">1</span>The question</button></li>
           <li><button type="button" data-i="1" aria-pressed="false"><span class="mono">2</span>The alternatives</button></li>
@@ -142,13 +135,17 @@ PAGES["well-then"] = dict(
         <p class="lead">A recommendation is only useful if someone carries it out.</p>
         <p>When you want help acting on the answer, Well, Then. brings in operators who have done it before: installing the system, running the deal, hiring the team. It is optional, and scoped separately from the inquiry.</p>
         <p>Think of General Inquiry as the architect and Well, Then. as the general contractor. Same drawings, different trades.</p>
-      </div>
-      <ul class="bench js-bench" aria-label="The bench">
-        <li class="card card--yellow"><button type="button" aria-pressed="false">
+        <ul class="bench js-bench" aria-label="The bench">
+        <li class="card"><button type="button" aria-pressed="false">
           <span class="card__face"><span class="mono">Operating partner</span><span class="serif card__name">Brenden Dougherty</span><span class="mono card__turn">Turn over</span></span>
           <span class="card__back"><span class="mono">Specialty</span><span>Operating systems, sales and the deals that use them.</span></span>
         </button></li>
       </ul>
+      </div>
+      <figure class="fig">
+        <canvas class="js-grain" data-fig="pair" aria-hidden="true"></canvas>
+        <figcaption class="mono">Fig. 2 — The same circle, drawn and then built.</figcaption>
+      </figure>
     </div>
     <nav class="next" aria-label="Next room"><a href="/notes"><span class="mono">Next room, 03</span><span class="serif">Field notes</span></a></nav>
   </article>""",
@@ -163,7 +160,8 @@ PAGES["notes"] = dict(
       <p class="mono room__n">03 / Field notes</p>
       <h1 class="serif room__title">Small discrepancies <em>change</em> big decisions.</h1>
     </header>
-    <div class="notes">
+    <div class="room__grid">
+      <div class="notes">
       <section class="fnote" aria-labelledby="n1">
         <p class="mono">Note 001 · Agency selection · Illustrative</p>
         <h2 id="n1" class="serif">Who will actually do the work?</h2>
@@ -194,8 +192,13 @@ PAGES["notes"] = dict(
           </div>
         </div>
       </section>
+      <p class="mono fine">Names and details are invented. The questions are real.</p>
+      </div>
+      <figure class="fig">
+        <canvas class="js-grain" data-fig="slip" aria-hidden="true"></canvas>
+        <figcaption class="mono">Fig. 3 — A small discrepancy.</figcaption>
+      </figure>
     </div>
-    <p class="mono fine">Names and details are invented. The questions are real.</p>
     <nav class="next" aria-label="Next room"><a href="/about"><span class="mono">Next room, 04</span><span class="serif">About</span></a></nav>
   </article>""",
 )
@@ -216,14 +219,9 @@ PAGES["about"] = dict(
         <p>That experience shapes the questions he asks. If you enter a new market on Monday, which of your existing customers gets less attention on Tuesday?</p>
         <p><a class="link" href="/contact">Write to Nico</a></p>
       </div>
-      <figure class="orbit" aria-hidden="true">
-        <svg viewBox="0 0 400 400">
-          <defs><path id="orbit-path" d="M200,200 m-150,0 a150,150 0 1,1 300,0 a150,150 0 1,1 -300,0"/></defs>
-          <g class="orbit__spin">
-            <text><textPath href="#orbit-path">Independent research and advisory · Seattle, Washington · Before you commit · </textPath></text>
-          </g>
-          <circle class="orbit__dot" cx="200" cy="200" r="46"/>
-        </svg>
+      <figure class="fig">
+        <canvas class="js-grain" data-fig="orb" aria-hidden="true"></canvas>
+        <figcaption class="mono">Fig. 4 — Subject under examination.</figcaption>
       </figure>
     </div>
     <nav class="next" aria-label="Next room"><a href="/contact"><span class="mono">Next room, 05</span><span class="serif">Contact</span></a></nav>
@@ -248,6 +246,10 @@ PAGES["contact"] = dict(
           <span class="mono js-copy-status" role="status" aria-live="polite"></span>
         </p>
       </div>
+      <figure class="fig">
+        <canvas class="js-grain" data-fig="point" aria-hidden="true"></canvas>
+        <figcaption class="mono">Fig. 5 — An open line.</figcaption>
+      </figure>
     </div>
   </article>""",
 )

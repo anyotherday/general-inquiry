@@ -15,69 +15,124 @@
     if (kb > 0) $$(".js-weight").forEach(el => { el.textContent = kb + " KB"; });
   }, 300));
 
-  const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
-  const rgb = hex => { const n = parseInt(hex.replace("#", ""), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  /* Figures. Every figure on the site is a density function drawn in the same
+     ink grain. x and y are centred, in units of the canvas's shorter side.
+     Each returns ink density from 0 to 1. `s` is per-figure state. */
+  const gauss = (d, w) => Math.exp(-(d * d) / (w * w));
+  const RING_R = [0, 0.13, 0.2, 0.27, 0.34, 0.41];
+  const FIGURES = {
+    // Two soft masses that nearly meet
+    hourglass(x, y) {
+      const ay = Math.abs(y);
+      const width = 0.012 + ay * 0.85;
+      const reach = Math.exp(-Math.pow(ay / 0.34, 2.2));
+      const pinch = 1 - gauss(ay, 0.018);
+      return gauss(x, width * 0.8) * reach * pinch * 0.62;
+    },
+    // A core and five layers; the selected one is heavier
+    rings(x, y, s) {
+      const r = Math.hypot(x, y);
+      const sel = s.selected || 0;
+      if (r < 0.06) return sel === 0 ? 0.97 : 0.55;
+      let v = 0;
+      for (let i = 1; i < RING_R.length; i++) {
+        v = Math.max(v, i === sel ? gauss(r - RING_R[i], 0.02) * 0.95 : gauss(r - RING_R[i], 0.007) * 0.4);
+      }
+      return v;
+    },
+    // The same circle twice: soft, then solid
+    pair(x, y) {
+      const soft = gauss(Math.hypot(x + 0.17, y), 0.17) * 0.6;
+      const d = Math.hypot(x - 0.17, y);
+      const hard = d < 0.2 ? 0.9 : gauss(d - 0.2, 0.006) * 0.9;
+      return Math.max(soft, hard);
+    },
+    // A disc whose lower half has slipped sideways
+    slip(x, y) {
+      const dx = y > 0.02 ? x - 0.06 : x;
+      const d = Math.hypot(dx, y);
+      if (Math.abs(y - 0.02) < 0.004) return 0;
+      const body = d < 0.3 ? 0.42 + 0.4 * Math.max(0, -y + dx * 0.3 + 0.3) : gauss(d - 0.3, 0.008) * 0.5;
+      return body;
+    },
+    // A lit sphere and its shadow
+    orb(x, y) {
+      const r = 0.28, cy = -0.04;
+      const dx = x / r, dy = (y - cy) / r, dd = dx * dx + dy * dy;
+      if (dd <= 1) {
+        const dz = Math.sqrt(1 - dd);
+        const lam = Math.max(0, dx * 0.55 + dy * -0.5 + dz * 0.67);
+        return 0.9 - lam * 0.84;
+      }
+      const ex = (x + 0.1) / 0.36, ey = (y - (cy + r + 0.012)) / 0.035;
+      return gauss(Math.hypot(ex, ey), 0.8) * 0.6;
+    },
+    // One point, and how far it carries
+    point(x, y) {
+      const r = Math.hypot(x, y);
+      if (r < 0.035) return 0.97;
+      return (gauss(r, 0.22) * 0.22) + gauss(r - 0.3, 0.004) * 0.3;
+    },
+  };
 
-  /* Cover: Fig. 0, two soft masses that nearly touch, in stochastic grain */
-  const field = $(".js-hourglass");
-  if (field) {
-    const ctx = field.getContext("2d");
-    const SCALE = 1.5; // CSS px per grain
-    let W = 0, H = 0, img, noise;
-    let tx = 0.6, ty = 0.5, px = tx, py = ty, raf = 0;
-    const ink = rgb(css("--ink") || "#141412"), paper = rgb(css("--field") || "#e8e6de");
+  const INK = [20, 20, 18];
+  const grains = new Map();
+
+  function makeGrain(canvas) {
+    const fn = FIGURES[canvas.dataset.fig];
+    if (!fn) return;
+    const ctx = canvas.getContext("2d");
+    const follow = canvas.hasAttribute("data-follow");
+    const state = { selected: 0 };
+    const SCALE = 1.5;
+    let W = 0, H = 0, img, noise, raf = 0;
+    // Figure centre as a fraction of the canvas; the cover's sits right of centre
+    let tx = follow ? 0.66 : 0.5, ty = 0.5, px = tx, py = ty;
 
     const draw = () => {
-      const d = img.data;
-      const cx = px * W, cy = py * H;
-      const unit = Math.min(W, H);
-      const lobe = unit * 0.36;
-      const waist = unit * 0.012;
+      const d = img.data, unit = Math.min(W, H), cx = px * W, cy = py * H;
       for (let y = 0; y < H; y++) {
-        const dy = y - cy, ady = Math.abs(dy);
-        const width = waist + ady * 0.85;
-        const reach = Math.exp(-Math.pow(ady / lobe, 2.2));
-        const pinch = 1 - Math.exp(-Math.pow(ady / (unit * 0.018), 2));
+        const v = (y - cy) / unit;
         for (let x = 0; x < W; x++) {
-          const dx = (x - cx) / width;
-          const v = Math.exp(-dx * dx * 1.6) * reach * pinch * 0.97 + 0.004;
           const i = y * W + x, o = i * 4;
-          const c = v > noise[i] ? ink : paper;
-          d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+          const on = fn((x - cx) / unit, v, state) > noise[i];
+          d[o] = INK[0]; d[o + 1] = INK[1]; d[o + 2] = INK[2]; d[o + 3] = on ? 255 : 0;
         }
       }
       ctx.putImageData(img, 0, 0);
     };
-
     const resize = () => {
-      const r = field.getBoundingClientRect();
-      W = Math.max(1, Math.round(r.width / SCALE)); H = Math.max(1, Math.round(r.height / SCALE));
-      field.width = W; field.height = H;
+      const r = canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.round(r.width / SCALE)), h = Math.max(1, Math.round(r.height / SCALE));
+      if (w === W && h === H) return;
+      W = w; H = h; canvas.width = W; canvas.height = H;
       img = ctx.createImageData(W, H);
       noise = new Float32Array(W * H);
       for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
-      if (innerWidth <= 720) { tx = px = 0.62; ty = py = 0.3; }
+      if (follow && innerWidth <= 720) { tx = px = 0.74; ty = py = 0.4; }
       draw();
     };
-
-    const loop = () => {
-      px += (tx - px) * 0.08; py += (ty - py) * 0.08;
-      draw();
-      raf = Math.abs(tx - px) + Math.abs(ty - py) > 0.0008 ? requestAnimationFrame(loop) : 0;
-    };
-    const aim = (x, y) => {
-      if (reduce.matches) return;
-      const r = field.getBoundingClientRect();
-      tx = 0.58 + ((x - r.left) / r.width - 0.5) * 0.5;
-      ty = 0.5 + ((y - r.top) / r.height - 0.5) * 0.35;
-      if (!raf) raf = requestAnimationFrame(loop);
-    };
-    addEventListener("pointermove", e => aim(e.clientX, e.clientY), { passive: true });
+    if (follow) {
+      const loop = () => {
+        px += (tx - px) * 0.08; py += (ty - py) * 0.08;
+        draw();
+        raf = Math.abs(tx - px) + Math.abs(ty - py) > 0.0008 ? requestAnimationFrame(loop) : 0;
+      };
+      addEventListener("pointermove", e => {
+        if (reduce.matches || e.pointerType === "touch") return;
+        const r = canvas.getBoundingClientRect();
+        tx = 0.66 + ((e.clientX - r.left) / r.width - 0.5) * 0.3;
+        ty = 0.5 + ((e.clientY - r.top) / r.height - 0.5) * 0.3;
+        if (!raf) raf = requestAnimationFrame(loop);
+      }, { passive: true });
+    }
     let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
     resize();
+    grains.set(canvas, { state, draw });
   }
+  $$(".js-grain").forEach(makeGrain);
 
-  /* Practice: Fig. 1 rings */
+  /* Practice: select a layer of Fig. 1 */
   const rings = $(".js-rings");
   if (rings) {
     const say = [
@@ -88,17 +143,17 @@
       "What to do, in writing, with the tradeoffs.",
       "The facts that would make us change our minds.",
     ];
-    const keys = $$("button", rings), circles = $$(".ring", rings), out = $(".rings__say", rings);
+    const keys = $$("button", rings), out = $(".rings__say", rings), g = grains.get($("canvas", rings));
     const set = i => {
       keys.forEach(k => k.setAttribute("aria-pressed", String(+k.dataset.i === i)));
-      circles.forEach(c => c.classList.toggle("is-on", +c.dataset.i === i));
       out.textContent = say[i];
+      if (g) { g.state.selected = i; g.draw(); }
     };
     keys.forEach(k => k.addEventListener("click", () => set(+k.dataset.i)));
     set(0);
   }
 
-  /* Well, Then.: cards turn over */
+  /* Well, Then.: the card turns over */
   $$(".js-bench button").forEach(b => b.addEventListener("click", () => {
     b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
   }));

@@ -4,7 +4,7 @@ V1 brand site for General Inquiry. Static HTML, CSS and JS with no build step or
 
 - `tools/build.py`: all page copy and the shared header/colophon. Edit here, then run `python3 tools/build.py` to regenerate `public/*.html`.
 - `public/styles.css`: type, grid, room colors (tokens at the top)
-- `public/main.js`: Seattle clock, cover grain figure, practice rings, card flip, unfolding notes, copy-email, page weight
+- `public/main.js`: Seattle clock, the grain figures (one density function per room), layer selection, card flip, unfolding notes, copy-email, page weight
 - `public/fonts/`: Inter Tight and IBM Plex Mono (SIL OFL), self-hosted
 
 ## Run locally
